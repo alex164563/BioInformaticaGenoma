@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mapa Conceptual — Biología Celular y Molecular</title>
+    <script type="module" crossorigin src="{{ url_for('static', filename='mapas/' + mapas_js) if mapas_js else '/static/mapas/assets/index-BeEqgUcO.js' }}"></script>
+    {% for css in mapas_css %}
+    <link rel="stylesheet" crossorigin href="{{ url_for('static', filename='mapas/' + css) }}">
+    {% endfor %}
+    {% if not mapas_css %}
+    <link rel="stylesheet" crossorigin href="/static/mapas/assets/index-CRLC0MkR.css">
+    {% endif %}
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="back-button-portal" style="position: fixed; top: 12px; right: 20px; z-index: 100;">
+      <a href="/" 
+         style="display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: rgba(30, 41, 59, 0.9); color: #f1f5f9; border: 2px solid #334155; border-radius: 12px; text-decoration: none; font-family: sans-serif; font-size: 13px; font-weight: bold; transition: all 0.3s; backdrop-filter: blur(8px); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);"
+         onmouseover="this.style.background='#334155'; this.style.borderColor='#818cf8'; this.style.color='#e0e7ff'; this.style.transform='translateY(-1px)';"
+         onmouseout="this.style.background='rgba(30, 41, 59, 0.9)'; this.style.borderColor='#334155'; this.style.color='#f1f5f9'; this.style.transform='translateY(0)';"
+         title="Volver al menú principal">
+        <span>🏠</span>
+        <span class="hidden sm:inline">Menú Principal</span>
+      </a>
+    </div>
+  </body>
+</html>
