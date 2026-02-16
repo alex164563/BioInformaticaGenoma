@@ -15,6 +15,8 @@ function ConceptNodeFlowInner({ id, data, selected }: NodeProps) {
   const setSelectedNodeId = useConceptStore((s) => s.setSelectedNodeId);
   const setFocusedNodeId = useConceptStore((s) => s.setFocusedNodeId);
   const getNeighborIds = useConceptStore((s) => s.getNeighborIds);
+  const isAuthenticatedForEdit = useConceptStore((s) => s.isAuthenticatedForEdit);
+  const theme = useConceptStore((s) => s.theme);
 
   if (!nd || !nd.title) return null;
 
@@ -46,18 +48,19 @@ function ConceptNodeFlowInner({ id, data, selected }: NodeProps) {
 
   const handleStyle = (isSource: boolean) =>
     `!border-2 !border-white !rounded-full transition-all duration-200 ${
-      editMode
+      editMode && isAuthenticatedForEdit
         ? `!w-4 !h-4 !opacity-100 ${isSource ? "!bg-green-500 hover:!bg-green-400" : "!bg-blue-500 hover:!bg-blue-400"} hover:!scale-150 !cursor-crosshair !z-50`
         : "!w-1 !h-1 !opacity-0"
     }`;
 
   return (
     <div
+      translate="no"
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
       className={`
         relative group transition-all duration-300
-        ${editMode ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"}
+        ${editMode && isAuthenticatedForEdit ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"}
         ${isDimmed ? "opacity-20 scale-95" : "opacity-100"}
         ${isSelected || selected ? "scale-105 z-10" : ""}
         ${isFocused ? "scale-110 z-20" : ""}
@@ -66,20 +69,21 @@ function ConceptNodeFlowInner({ id, data, selected }: NodeProps) {
         ${isHighlighted && !isDimmed ? "ring-2 ring-offset-1" : ""}
       `}
     >
-      <Handle type="target" position={Position.Top} className={handleStyle(false)} style={{ top: -8 }} isConnectable={editMode} />
-      <Handle type="target" position={Position.Left} className={handleStyle(false)} style={{ left: -8 }} isConnectable={editMode} />
+      <Handle type="target" position={Position.Top} className={handleStyle(false)} style={{ top: -8 }} isConnectable={editMode && isAuthenticatedForEdit} />
+      <Handle type="target" position={Position.Left} className={handleStyle(false)} style={{ left: -8 }} isConnectable={editMode && isAuthenticatedForEdit} />
 
       <div
         className={`
-          rounded-xl border-2 bg-white min-w-[170px] max-w-[210px] transition-all duration-300
-          ${isSelected || isFocused ? "shadow-xl shadow-black/10" : "shadow-sm hover:shadow-md"}
-          ${editMode ? "ring-1 ring-orange-200" : ""}
-          ${editMode && (isSelected || selected) ? "ring-2 ring-orange-400 ring-offset-1" : ""}
+          rounded-xl border-2 min-w-[170px] max-w-[210px] transition-all duration-300
+          ${theme === 'dark' ? "bg-slate-900" : "bg-white"}
+          ${isSelected || isFocused ? (theme === 'dark' ? "shadow-xl shadow-black/40" : "shadow-xl shadow-black/10") : (theme === 'dark' ? "shadow-none hover:shadow-lg hover:shadow-black/20" : "shadow-sm hover:shadow-md")}
+          ${editMode && isAuthenticatedForEdit ? (theme === 'dark' ? "ring-1 ring-orange-900/50" : "ring-1 ring-orange-200") : ""}
+          ${editMode && isAuthenticatedForEdit && (isSelected || selected) ? "ring-2 ring-orange-400 ring-offset-1" : ""}
         `}
-        style={{ borderColor: isSelected || isFocused ? color : `${color}50` }}
+        style={{ borderColor: isSelected || isFocused ? color : (theme === 'dark' ? `${color}30` : `${color}50`) }}
       >
         <div className="h-1.5 rounded-t-[10px] relative" style={{ backgroundColor: color }}>
-          {editMode && (
+          {editMode && isAuthenticatedForEdit && (
             <div className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-orange-500 rounded-full flex items-center justify-center border-2 border-white shadow-md z-10">
               <span className="text-[8px] text-white font-bold">✎</span>
             </div>
@@ -88,19 +92,19 @@ function ConceptNodeFlowInner({ id, data, selected }: NodeProps) {
         <div className="px-3 py-2">
           <div className="flex items-center gap-1.5">
             <span className="text-xs flex-shrink-0">{icon}</span>
-            <h3 className="text-[11px] font-bold leading-tight text-gray-800 truncate" title={nd.title}>{nd.title}</h3>
+            <h3 className={`text-[11px] font-bold leading-tight truncate ${theme === 'dark' ? 'text-slate-100' : 'text-gray-800'}`} title={nd.title}>{nd.title}</h3>
           </div>
           {(isSelected || isFocused) && (
-            <p className="text-[9px] text-gray-500 leading-snug mt-1.5 line-clamp-2">{nd.summary}</p>
+            <p className={`text-[9px] leading-snug mt-1.5 line-clamp-2 ${theme === 'dark' ? 'text-slate-400' : 'text-gray-500'}`}>{nd.summary}</p>
           )}
-          {editMode && isSelected && (
-            <div className="mt-1.5 pt-1.5 border-t border-orange-100 bg-orange-50/50 -mx-3 -mb-2 px-3 pb-2 rounded-b-xl">
+          {editMode && isAuthenticatedForEdit && isSelected && (
+            <div className={`mt-1.5 pt-1.5 border-t -mx-3 -mb-2 px-3 pb-2 rounded-b-xl ${theme === 'dark' ? 'border-orange-900/30 bg-orange-950/20' : 'border-orange-100 bg-orange-50/50'}`}>
               <p className="text-[9px] text-orange-600 font-semibold flex items-center gap-1">✏️ Editar en panel derecho →</p>
             </div>
           )}
           {editMode && !isSelected && (
             <div className="mt-1 opacity-0 group-hover:opacity-100 transition-opacity">
-              <p className="text-[8px] text-orange-400">🖱️ Arrastrar · Clic = editar</p>
+              <p className={`text-[8px] ${theme === 'dark' ? 'text-orange-400/80' : 'text-orange-400'}`}>🖱️ Arrastrar · Clic = editar</p>
             </div>
           )}
         </div>

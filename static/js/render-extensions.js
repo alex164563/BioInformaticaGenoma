@@ -14,6 +14,7 @@
 
     // Sobrescribir displaySingleResults
     window.displaySingleResults = function (analysis, aiInterpretation) {
+        console.log('Interceptando displaySingleResults para agregar gráficos extendidos');
         // Llamar a la función original
         const result = originalDisplaySingleResults.call(this, analysis, aiInterpretation);
 
@@ -26,6 +27,24 @@
         }, 100);
 
         return result;
+    };
+
+    // Interceptar switchTab para redibujar genoma cuando se activa la pestaña
+    const originalSwitchTab = window.switchTab;
+    window.switchTab = function(event, tabId) {
+        if (originalSwitchTab) {
+            originalSwitchTab.call(this, event, tabId);
+        }
+        
+        // Si es la pestaña de genes o estructura, intentar redibujar
+        if (tabId === 'genes' || tabId === 'structure') {
+            console.log(`Pestaña ${tabId} activada, solicitando redibujado de genoma`);
+            setTimeout(() => {
+                if (window._genomeBrowserRedraw) {
+                    window._genomeBrowserRedraw();
+                }
+            }, 100);
+        }
     };
 
     // Función para agregar canvas a las pestañas
@@ -226,19 +245,48 @@
                     const cctx = circCanvas ? circCanvas.getContext('2d') : null;
 
                     function setCanvasSize() {
-                        if (!canvas || !miniCanvas) return;
+                        if (!canvas || !miniCanvas) return false;
                         
-                        canvas.width = canvas.clientWidth * dpr;
-                        canvas.height = canvas.clientHeight * dpr;
+                        const w = canvas.clientWidth;
+                        const h = canvas.clientHeight;
+                        
+                        if (w === 0 || h === 0) {
+                            console.warn('Canvas dimensions are zero. Tab might be hidden.');
+                            return false;
+                        }
+
+                        canvas.width = w * dpr;
+                        canvas.height = h * dpr;
                         miniCanvas.width = miniCanvas.clientWidth * dpr;
                         miniCanvas.height = miniCanvas.clientHeight * dpr;
                         
                         if (circCanvas) {
-                            circCanvas.width = circCanvas.clientWidth * dpr;
-                            circCanvas.height = circCanvas.clientHeight * dpr;
+                            const cw = circCanvas.clientWidth;
+                            const ch = circCanvas.clientHeight;
+                            if (cw > 0 && ch > 0) {
+                                circCanvas.width = cw * dpr;
+                                circCanvas.height = ch * dpr;
+                            }
                         }
+                        return true;
                     }
                     setCanvasSize();
+
+                    // ResizeObserver for automatic redrawing when visible
+                    if (window.ResizeObserver) {
+                        const ro = new ResizeObserver(entries => {
+                            for (let entry of entries) {
+                                if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+                                    if (setCanvasSize()) {
+                                        draw();
+                                        drawCircularGenome();
+                                    }
+                                }
+                            }
+                        });
+                        ro.observe(canvas);
+                        if (circCanvas) ro.observe(circCanvas);
+                    }
 
                     // View state
                     let viewStart = 0;
@@ -257,6 +305,36 @@
                         draw();
                         drawCircularGenome();
                     };
+                    
+                    // Expose browser object for controls
+                    window._genomeBrowser = {
+                        resetView: () => {
+                            viewStart = 0;
+                            viewEnd = genomeLen;
+                            draw();
+                        },
+                        zoomIn: () => {
+                            const center = (viewStart + viewEnd) / 2;
+                            const newLen = (viewEnd - viewStart) * 0.7;
+                            viewStart = Math.max(0, center - newLen / 2);
+                            viewEnd = Math.min(genomeLen, viewStart + newLen);
+                            draw();
+                        },
+                        zoomOut: () => {
+                            const center = (viewStart + viewEnd) / 2;
+                            const newLen = Math.min(genomeLen, (viewEnd - viewStart) * 1.4);
+                            viewStart = Math.max(0, center - newLen / 2);
+                            viewEnd = Math.min(genomeLen, viewStart + newLen);
+                            draw();
+                        }
+                    };
+
+                    // Initial draw
+                    setTimeout(() => {
+                        setCanvasSize();
+                        draw();
+                        drawCircularGenome();
+                    }, 100);
 
                     const plusColor = '#48bb78';
                     const minusColor = '#ed8936';
@@ -267,7 +345,12 @@
                         if (!cctx || !circCanvas) return;
                         const w = circCanvas.width;
                         const h = circCanvas.height;
-                        if (w === 0 || h === 0) return; // Evitar división por cero
+                        if (w === 0 || h === 0) {
+                            console.log('Circular canvas has 0 dimensions, skipping draw');
+                            return;
+                        }
+                        
+                        console.log(`Drawing Circular Genome: genes=${sortedGenes.length}, len=${genomeLen}, size=${w}x${h}`);
                         
                         const centerX = w / 2;
                         const centerY = h / 2;
@@ -359,8 +442,13 @@
                     function draw() {
                         const w = canvas.width;
                         const h = canvas.height;
-                        if (w === 0 || h === 0) return; // Evitar división por cero
+                        if (w === 0 || h === 0) {
+                            console.log('Linear canvas has 0 dimensions, skipping draw');
+                            return;
+                        }
 
+                        console.log(`Drawing Linear Genome: genes=${sortedGenes.length}, view=${viewStart}-${viewEnd}, size=${w}x${h}`);
+                        
                         const viewLen = viewEnd - viewStart || 1; // Prevenir división por cero
                         const centerY = h * 0.5;
                         const laneH = h * 0.18;

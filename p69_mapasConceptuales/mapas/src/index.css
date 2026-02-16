@@ -6,6 +6,8 @@ html, body, #root {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  background-color: #0b1020;
+  background-image: radial-gradient(circle at 50% 0%, #1a2035 0%, #0b1020 60%, #060814 100%);
 }
 
 /* React Flow overrides */
@@ -77,5 +79,5 @@ html, body, #root {
 /* Utility */
 .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
-/* Canvas background */
-.react-flow { background: linear-gradient(135deg, #fafbff 0%, #f1f5f9 50%, #f8fafc 100%) !important; }
+/* Canvas background handled by theme classes in ConceptGraph.tsx */
+.react-flow { background: transparent !important; }

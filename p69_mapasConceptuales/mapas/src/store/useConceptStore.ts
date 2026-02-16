@@ -202,6 +202,20 @@ interface ConceptStore {
   sidebarOpen: boolean;
   collapsedCategories: Set<string>;
   viewMode: "categories" | "graph";
+  isAuthenticatedForEdit: boolean;
+  editPassword: string | null;
+  isPasswordModalOpen: boolean;
+  isSaveModalOpen: boolean;
+  theme: 'light' | 'dark';
+
+  setIsPasswordModalOpen: (v: boolean) => void;
+  setIsSaveModalOpen: (v: boolean) => void;
+  setTheme: (theme: 'light' | 'dark') => void;
+  setAuthenticatedForEdit: (v: boolean) => void;
+  setEditPassword: (password: string | null) => void;
+  verifyPassword: (password: string) => Promise<{ success: boolean; error?: string }>;
+  saveToServer: () => Promise<{ success: boolean; error?: string }>;
+  loadFromServer: () => Promise<void>;
 
   setEditMode: (v: boolean) => void;
   setSearchTerm: (v: string) => void;
@@ -244,7 +258,7 @@ export const useConceptStore = create<ConceptStore>((set, get) => ({
   edges: [],
   categories: initialData.categories,
   editMode: false,
-  layoutType: "sections",
+  layoutType: "hierarchical",
   selectedNodeId: null,
   focusedNodeId: null,
   searchTerm: "",
@@ -253,6 +267,156 @@ export const useConceptStore = create<ConceptStore>((set, get) => ({
   sidebarOpen: true,
   collapsedCategories: new Set(initialData.categories.map((c) => c.id)),
   viewMode: "categories",
+  isAuthenticatedForEdit: false,
+  editPassword: null,
+  isPasswordModalOpen: false,
+  isSaveModalOpen: false,
+  theme: 'dark',
+
+  setIsPasswordModalOpen: (v) => set({ isPasswordModalOpen: v }),
+  setIsSaveModalOpen: (v) => set({ isSaveModalOpen: v }),
+  setTheme: (t) => set({ theme: t }),
+  setAuthenticatedForEdit: (v) => set({ isAuthenticatedForEdit: v }),
+  setEditPassword: (p) => set({ editPassword: p }),
+
+  verifyPassword: async (password) => {
+    try {
+      const response = await fetch('/api/mapa/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password })
+      });
+      const data = await response.json();
+      if (data.success) {
+        set({ 
+          isAuthenticatedForEdit: true, 
+          editPassword: password, 
+          isPasswordModalOpen: false, 
+          editMode: true 
+        });
+        return { success: true };
+      }
+      return { success: false, error: data.error || 'Contraseña incorrecta' };
+    } catch (err) {
+      return { success: false, error: 'Error de conexión con el servidor' };
+    }
+  },
+
+  saveToServer: async () => {
+    try {
+      const s = get();
+      if (!s.editPassword) {
+        return { success: false, error: 'No autenticado' };
+      }
+      
+      const exportData = s.exportData();
+      
+      // Guardar posiciones actuales en el export
+      const nodesWithPos = s.nodes.map(n => ({
+        id: n.id,
+        title: (n.data as ConceptNodeData).title,
+        summary: (n.data as ConceptNodeData).summary,
+        categoryId: (n.data as ConceptNodeData).categoryId,
+        position: n.position // Incluimos la posición para persistencia total
+      }));
+
+      const response = await fetch('/api/mapa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          password: s.editPassword, 
+          data: { 
+            ...exportData,
+            nodes: nodesWithPos 
+          } 
+        })
+      });
+      
+      if (response.ok) {
+        return { success: true };
+      }
+      const data = await response.json();
+      return { success: false, error: data.error || 'Error al guardar' };
+    } catch (err) {
+      return { success: false, error: 'Error de conexión con el servidor' };
+    }
+  },
+
+  loadFromServer: async () => {
+    try {
+      console.log("Cargando datos desde el servidor...");
+      const response = await fetch('/api/mapa');
+      if (response.ok) {
+        const data = await response.json();
+        console.log("Datos recibidos del servidor:", data);
+        
+        if (data && data.nodes && data.nodes.length > 0) {
+          const nodes: ConceptFlowNode[] = data.nodes.map((n: any) => ({
+            id: n.id,
+            type: "concept",
+            position: n.position || { x: 0, y: 0 },
+            data: { title: n.title, summary: n.summary, categoryId: n.categoryId },
+          }));
+          const edges: ConceptFlowEdge[] = data.edges.map((e: any) => ({
+            id: e.id,
+            source: e.source,
+            target: e.target,
+            type: "custom",
+            label: e.label,
+            data: { label: e.label },
+          }));
+          
+          set({ 
+            nodes, 
+            edges, 
+            categories: data.categories || initialData.categories,
+            layoutType: data.layout || "hierarchical"
+          });
+          console.log("Nodos cargados:", nodes.length);
+          return;
+        }
+      }
+      
+      console.log("No hay datos en el servidor, usando initialData");
+      set({ 
+        nodes: initialData.nodes.map(n => ({
+          id: n.id,
+          type: "concept",
+          position: { x: 0, y: 0 }, // Layout se aplicará después
+          data: { title: n.title, summary: n.summary, categoryId: n.categoryId }
+        })),
+        edges: initialData.edges.map(e => ({
+          id: e.id,
+          source: e.source,
+          target: e.target,
+          type: "custom",
+          data: { label: e.label }
+        })),
+        categories: initialData.categories,
+        layoutType: "hierarchical"
+      });
+      get().applyLayout("hierarchical");
+    } catch (err) {
+      console.error("Error loading from server:", err);
+      // Fallback a initialData
+      set({ 
+        nodes: initialData.nodes.map(n => ({
+          id: n.id,
+          type: "concept",
+          position: { x: 0, y: 0 },
+          data: { title: n.title, summary: n.summary, categoryId: n.categoryId }
+        })),
+        edges: initialData.edges.map(e => ({
+          id: e.id,
+          source: e.source,
+          target: e.target,
+          type: "custom",
+          data: { label: e.label }
+        }))
+      });
+      get().applyLayout("hierarchical");
+    }
+  },
 
   setEditMode: (v) => set({ editMode: v }),
   setSearchTerm: (v) => set({ searchTerm: v }),

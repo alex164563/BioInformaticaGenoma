@@ -3,24 +3,74 @@ import { useConceptStore } from "../store/useConceptStore";
 import type { LayoutType } from "../types";
 
 export function TopBar() {
-  const editMode = useConceptStore((s) => s.editMode);
-  const setEditMode = useConceptStore((s) => s.setEditMode);
-  const searchTerm = useConceptStore((s) => s.searchTerm);
-  const setSearchTerm = useConceptStore((s) => s.setSearchTerm);
-  const layoutType = useConceptStore((s) => s.layoutType);
-  const setLayoutType = useConceptStore((s) => s.setLayoutType);
-  const applyLayout = useConceptStore((s) => s.applyLayout);
-  const exportData = useConceptStore((s) => s.exportData);
-  const importData = useConceptStore((s) => s.importData);
-  const resetToInitial = useConceptStore((s) => s.resetToInitial);
-  const sidebarOpen = useConceptStore((s) => s.sidebarOpen);
-  const setSidebarOpen = useConceptStore((s) => s.setSidebarOpen);
-  const viewMode = useConceptStore((s) => s.viewMode);
-  const setViewMode = useConceptStore((s) => s.setViewMode);
-  const expandAllCategories = useConceptStore((s) => s.expandAllCategories);
-  const collapseAllCategories = useConceptStore((s) => s.collapseAllCategories);
-  const focusedNodeId = useConceptStore((s) => s.focusedNodeId);
-  const setFocusedNodeId = useConceptStore((s) => s.setFocusedNodeId);
+  const {
+    editMode,
+    setEditMode,
+    searchTerm,
+    setSearchTerm,
+    layoutType,
+    setLayoutType,
+    applyLayout,
+    exportData,
+    importData,
+    resetToInitial,
+    sidebarOpen,
+    setSidebarOpen,
+    viewMode,
+    setViewMode,
+    expandAllCategories,
+    collapseAllCategories,
+    focusedNodeId,
+    setFocusedNodeId,
+    theme,
+    setTheme,
+    isAuthenticatedForEdit,
+    setIsPasswordModalOpen,
+    saveToServer,
+    setIsSaveModalOpen,
+  } = useConceptStore();
+  
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'success' | 'error'>('idle');
+
+  const handleToggleEdit = () => {
+    if (editMode) {
+      setEditMode(false);
+    } else {
+      if (isAuthenticatedForEdit) {
+        setEditMode(true);
+      } else {
+        setIsPasswordModalOpen(true);
+      }
+    }
+  };
+
+  const handleSaveToServer = async () => {
+    if (!isAuthenticatedForEdit) {
+      setIsPasswordModalOpen(true);
+      return;
+    }
+
+    setIsSaving(true);
+    setSaveStatus('idle');
+    
+    try {
+      const result = await saveToServer();
+      if (result.success) {
+        setSaveStatus('success');
+        alert("✅ Cambios guardados correctamente en el servidor.");
+      } else {
+        setSaveStatus('error');
+        alert("❌ Error: " + (result.error || "No se pudo guardar"));
+      }
+    } catch (err) {
+      setSaveStatus('error');
+      alert("❌ Error de conexión");
+    } finally {
+      setIsSaving(false);
+      setTimeout(() => setSaveStatus('idle'), 3000);
+    }
+  };
 
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState("");
@@ -60,100 +110,153 @@ export function TopBar() {
     } catch { alert("JSON inválido"); }
   };
 
+  const handleExitEdit = () => {
+    const message = "⚠️ ATENCIÓN: ¿Estás seguro de que deseas salir del editor?\n\nSi no has guardado tus cambios, se perderán permanentemente.\n\n¿Deseas salir de todas formas?";
+    if (confirm(message)) {
+      setEditMode(false);
+    }
+  };
+
   return (
     <>
-      <header className={`border-b shadow-sm z-50 relative ${editMode ? "bg-orange-950/40 border-orange-500/60" : "bg-slate-950/80 border-slate-800"}`}>
-        <div className="flex items-center gap-3 px-3 py-2.5 flex-wrap">
-          {/* Mobile sidebar toggle */}
-          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 rounded-lg hover:bg-slate-800 text-slate-300 lg:hidden">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
-          </button>
-
-          <div className="flex items-center gap-2.5 mr-2">
-            <span className="text-lg">🧬</span>
-            <h1 className="text-[15px] font-bold text-slate-100 hidden sm:block">Mapa Conceptual</h1>
+      <header className={`h-16 border-b transition-colors duration-500 z-50 flex items-center px-6 ${
+        theme === 'dark' ? 'bg-[#020617]/80 backdrop-blur-md border-slate-800/50' : 'bg-white border-gray-100 shadow-sm'
+      }`}>
+        <div className="flex-1 flex items-center justify-between">
+          {/* Lado Izquierdo: Toggle Sidebar + Logo */}
+          <div className="flex items-center gap-6">
+            <button 
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              className={`p-1.5 rounded-lg border transition-all ${
+                theme === 'dark' ? 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white' : 'bg-gray-50 border-gray-200 text-gray-500 hover:bg-gray-100'
+              }`}
+            >
+              {sidebarOpen ? '◀' : '▶'}
+            </button>
+            
+            <a href="/" className="flex items-center gap-3 group">
+              <div className="relative w-8 h-8 flex items-center justify-center">
+                <svg viewBox="0 0 24 24" className="w-full h-full text-indigo-500 fill-current opacity-20 absolute rotate-90">
+                  <path d="M12 2l9 5v10l-9 5-9-5V7l9-5z" />
+                </svg>
+                <div className="relative w-6 h-6 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-lg flex items-center justify-center shadow-lg shadow-indigo-500/40 rotate-12 group-hover:rotate-0 transition-transform duration-300">
+                  <div className="w-2 h-2 bg-white rounded-full shadow-inner"></div>
+                </div>
+              </div>
+              <h1 className={`text-lg font-black tracking-tight flex items-baseline ${
+                theme === 'dark' ? 'text-white' : 'text-slate-900'
+              }`}>
+                <span className="bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-400">Genome</span>
+                <span>Analyzer</span>
+                <span className="text-[9px] font-black text-indigo-500 ml-0.5 opacity-80 uppercase">Pro</span>
+              </h1>
+            </a>
           </div>
 
-          {/* EDIT MODE TOGGLE */}
-          <button
-            onClick={() => setEditMode(!editMode)}
-            className={`px-4 py-2 rounded-xl font-bold text-[13px] transition-all duration-300 border-2 flex items-center gap-2 ${
-              editMode
-                ? "bg-orange-500 text-white border-orange-600 shadow-lg shadow-orange-200 hover:bg-orange-600 scale-105"
-                : "bg-slate-900 text-slate-200 border-slate-700 hover:bg-slate-800 hover:border-indigo-400 hover:text-indigo-200"
-            }`}
-          >
-            {editMode ? (
-              <><span>✏️</span><span>EDITANDO</span><span className="text-[10px] opacity-80 font-normal ml-1">(clic para salir)</span></>
+          {/* Centro: Navegación Principal */}
+          <nav className="hidden xl:flex items-center gap-8 h-full">
+            {[
+              { label: 'Análisis', href: '/' },
+              { label: 'Información', href: '/#about' },
+              { label: 'Documentación', href: '/#docs' },
+              { label: 'Mapa Conceptual', href: '/mapas', active: true },
+            ].map((item) => (
+              <div key={item.label} className="h-full relative flex items-center">
+                <a
+                  href={item.href}
+                  className={`px-1 text-sm font-bold transition-all duration-300 ${
+                    item.active
+                      ? (theme === 'dark' ? 'text-white' : 'text-slate-900')
+                      : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-500 hover:text-slate-800')
+                  }`}
+                >
+                  {item.label}
+                </a>
+                {item.active && (
+                  <div className="absolute -bottom-[23px] left-0 right-0 h-[3px] bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-500 rounded-t-full shadow-[0_-2px_10px_rgba(99,102,241,0.4)]"></div>
+                )}
+              </div>
+            ))}
+          </nav>
+
+          {/* Lado Derecho: Controles + Status */}
+          <div className="flex items-center gap-4">
+            {/* Search */}
+            <div className="relative hidden md:block w-48 lg:w-64">
+              <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input
+                type="text"
+                placeholder="Buscar conceptos…"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className={`w-full pl-8 pr-3 py-1.5 text-[12px] border rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-colors ${
+                  theme === 'dark' 
+                    ? 'bg-slate-900/50 border-slate-700 text-slate-100 placeholder-slate-500' 
+                    : 'bg-gray-50 border-gray-200 text-slate-700 placeholder-slate-400'
+                }`}
+              />
+            </div>
+
+            <div className={`h-6 w-px mx-1 hidden sm:block ${theme === 'dark' ? 'bg-slate-800' : 'bg-gray-200'}`} />
+
+            {/* THEME TOGGLE */}
+            <button
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              className={`p-1.5 rounded-lg border transition-all ${
+                theme === 'dark'
+                  ? 'bg-slate-800 border-slate-700 text-amber-400 hover:border-amber-400/50'
+                  : 'bg-white border-gray-200 text-slate-600 hover:border-indigo-400 hover:text-indigo-500'
+              }`}
+            >
+              {theme === 'dark' ? '☀️' : '🌙'}
+            </button>
+
+            {/* EDIT MODE ACTIONS */}
+            {editMode ? (    
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={handleSaveToServer}
+                  disabled={isSaving}
+                  className="px-4 py-1.5 rounded-lg font-bold text-[11px] bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50 transition-all flex items-center gap-2 shadow-lg shadow-emerald-900/20"
+                >
+                  <span>{isSaving ? "⏳" : "💾"}</span>
+                  <span className="hidden lg:inline">{isSaving ? "GUARDANDO..." : "GUARDAR"}</span>
+                </button>
+                <button
+                  onClick={handleExitEdit}
+                  className={`px-4 py-1.5 rounded-lg font-bold text-[11px] border transition-all flex items-center gap-2 ${
+                    theme === 'dark' 
+                      ? 'bg-slate-800 text-rose-400 border-slate-700 hover:border-rose-500/50 hover:bg-rose-500/10' 
+                      : 'bg-white text-rose-600 border-gray-200 hover:border-rose-500 shadow-sm hover:bg-rose-50'
+                  }`}
+                >
+                  <span>🚪</span>
+                  <span className="hidden lg:inline">SALIR</span>
+                </button>
+              </div>
             ) : (
-              <><span>👁️</span><span>Vista</span><span className="text-[10px] opacity-60 font-normal ml-1">(clic para editar)</span></>
+              <button
+                onClick={handleToggleEdit}
+                className={`px-3 py-1.5 rounded-lg font-bold text-[11px] border transition-all flex items-center gap-1.5 ${
+                  theme === 'dark'
+                    ? 'bg-slate-900 text-slate-300 border-slate-700 hover:border-indigo-500'
+                    : 'bg-white text-slate-600 border-gray-200 hover:border-indigo-500 shadow-sm'
+                }`}
+              >
+                <span>👁️</span><span className="hidden lg:inline">EDITAR</span>
+              </button>
             )}
-          </button>
 
-          {/* Search */}
-          <div className="relative flex-1 max-w-sm min-w-[140px]">
-            <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input
-              type="text"
-              placeholder="Buscar conceptos…"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-8 pr-8 py-2 text-[13px] border border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-900 text-slate-100 placeholder-slate-400"
-            />
-            {searchTerm && <button onClick={() => setSearchTerm("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200">✕</button>}
-          </div>
-
-          {/* View Mode */}
-          <div className="flex rounded-lg border border-slate-700 overflow-hidden">
-            <button onClick={() => { setViewMode("categories"); collapseAllCategories(); }} className={`px-3 py-2 text-[12px] font-medium transition-colors ${viewMode === "categories" ? "bg-indigo-600 text-white" : "bg-slate-900 text-slate-300 hover:bg-slate-800"}`}>📂 Categorías</button>
-            <button onClick={() => { setViewMode("graph"); expandAllCategories(); }} className={`px-3 py-2 text-[12px] font-medium transition-colors border-l border-slate-700 ${viewMode === "graph" ? "bg-indigo-600 text-white" : "bg-slate-900 text-slate-300 hover:bg-slate-800"}`}>🗺️ Ver todo</button>
-          </div>
-
-          {/* Layout */}
-          <select
-            value={layoutType}
-            onChange={(e) => setLayoutType(e.target.value as LayoutType)}
-            className="px-2.5 py-2 text-[12px] border border-slate-700 rounded-lg bg-slate-900 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          >
-            <option value="sections">📦 Secciones</option>
-            <option value="hierarchical">↕️ Jerárquico</option>
-            <option value="radial">🎯 Radial</option>
-            <option value="force">⚡ Fuerza</option>
-          </select>
-
-          <button onClick={() => applyLayout()} className="px-2.5 py-2 text-[12px] bg-slate-900 text-slate-300 rounded-lg hover:bg-slate-800 border border-slate-700" title="Restablecer Layout">🔄</button>
-
-          {focusedNodeId && (
-            <button onClick={() => setFocusedNodeId(null)} className="px-2.5 py-2 text-[12px] bg-purple-950/40 text-purple-200 rounded-lg hover:bg-purple-900/40 border border-purple-500/50 font-medium">🎯 Enfoque ✕</button>
-          )}
-
-          <div className="flex items-center gap-1.5">
-            <button onClick={handleExport} className="px-2.5 py-2 text-[12px] bg-emerald-500/10 text-emerald-200 rounded-lg hover:bg-emerald-500/20 border border-emerald-500/40" title="Exportar JSON">📤</button>
-            <button onClick={() => setShowImport(true)} className="px-2.5 py-2 text-[12px] bg-blue-500/10 text-blue-200 rounded-lg hover:bg-blue-500/20 border border-blue-500/40" title="Importar JSON">📥</button>
-            <button onClick={() => { if (confirm("¿Restablecer al dataset inicial?")) resetToInitial(); }} className="px-2.5 py-2 text-[12px] bg-red-500/10 text-red-200 rounded-lg hover:bg-red-500/20 border border-red-500/40" title="Restablecer">🗑️</button>
+            <div className={`hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border ${
+              theme === 'dark' ? 'bg-slate-800/50 border-slate-700 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-600'
+            }`}>
+              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></div>
+              <span className="text-[9px] font-bold uppercase tracking-wider whitespace-nowrap">Sistema Activo</span>
+            </div>
           </div>
         </div>
-
-        {editMode && (
-          <div className="bg-orange-950/40 border-t border-orange-500/50 px-4 py-2 flex items-center gap-4 flex-wrap">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
-              <span className="text-xs text-orange-200 font-bold">MODO EDICIÓN ACTIVO</span>
-            </div>
-            <div className="flex items-center gap-3 text-[11px] text-orange-200 flex-wrap">
-              <span>🖱️ Arrastra nodos</span>
-              <span className="text-orange-300/70">|</span>
-              <span>🔗 Conecta <span className="text-green-400 font-bold">●</span> → <span className="text-blue-400 font-bold">●</span></span>
-              <span className="text-orange-300/70">|</span>
-              <span>📝 Clic nodo → Editar en panel</span>
-              <span className="text-orange-300/70">|</span>
-              <span>⌫ Delete = borrar</span>
-            </div>
-            <button onClick={() => setEditMode(false)} className="ml-auto px-3 py-1 text-xs bg-orange-600 text-white rounded-lg hover:bg-orange-700 font-medium">✓ Terminar edición</button>
-          </div>
-        )}
       </header>
 
       {showImport && (

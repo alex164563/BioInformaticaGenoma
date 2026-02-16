@@ -12,10 +12,18 @@ import json
 import traceback
 from datetime import datetime
 
-
 app = Flask(__name__)
 app.config.from_object(get_config())
 CORS(app)
+
+# Configuración del mapa conceptual
+MAPA_DATA_DIR = os.path.join(app.root_path, 'data')
+MAPA_FILE_PATH = os.path.join(MAPA_DATA_DIR, 'mapa_conceptual.json')
+EDIT_PASSWORD = "mapa123"
+
+# Asegurar que el directorio de datos existe
+if not os.path.exists(MAPA_DATA_DIR):
+    os.makedirs(MAPA_DATA_DIR)
 
 def get_mapas_assets():
     manifest_path = os.path.join(app.root_path, 'static', 'mapas', '.vite', 'manifest.json')
@@ -65,6 +73,50 @@ def index():
 def mapas():
     assets = get_mapas_assets()
     return render_template('mapas.html', mapas_js=assets['js'], mapas_css=assets['css'])
+
+# Endpoints para el Mapa Conceptual
+@app.route('/api/mapa', methods=['GET'])
+def get_mapa():
+    """Devuelve el JSON del mapa conceptual"""
+    try:
+        if os.path.exists(MAPA_FILE_PATH):
+            with open(MAPA_FILE_PATH, 'r', encoding='utf-8') as f:
+                content = f.read()
+                if content.strip():
+                    return jsonify(json.loads(content))
+        
+        # Si el archivo no existe o está vacío, devolver initialData desde el frontend
+        # (El frontend manejará esto cargando initialData si recibe un objeto vacío o nulo)
+        return jsonify({"nodes": [], "edges": []})
+    except Exception as e:
+        print(f"Error en get_mapa: {e}")
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/mapa', methods=['POST'])
+def save_mapa():
+    """Guarda el JSON del mapa conceptual (requiere contraseña)"""
+    try:
+        data = request.get_json()
+        password = data.get('password')
+        mapa_data = data.get('data')
+
+        if password != EDIT_PASSWORD:
+            return jsonify({"error": "Contraseña incorrecta"}), 401
+
+        with open(MAPA_FILE_PATH, 'w', encoding='utf-8') as f:
+            json.dump(mapa_data, f, indent=4, ensure_ascii=False)
+
+        return jsonify({"message": "Cambios guardados correctamente"})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/mapa/verify', methods=['POST'])
+def verify_mapa_password():
+    """Verifica si la contraseña de edición es correcta"""
+    data = request.get_json()
+    if data.get('password') == EDIT_PASSWORD:
+        return jsonify({"success": True})
+    return jsonify({"success": False, "error": "Contraseña incorrecta"}), 401
 
 
 @app.route('/api/analyze', methods=['POST'])

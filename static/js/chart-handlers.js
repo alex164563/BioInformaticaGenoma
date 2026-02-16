@@ -30,6 +30,10 @@ let currentAnalysisData = null;
                 if (document.getElementById('gene-length-chart-default')) {
                     renderGeneLengthHistogram(currentAnalysisData.genes_analysis.cds_details, 'gene-length-chart-default');
                 }
+                // Trigger Genome Browser redraw
+                if (window._genomeBrowserRedraw) {
+                    setTimeout(() => window._genomeBrowserRedraw(), 50);
+                }
             }
             else if (tabId === 'codons' && document.getElementById('codon-chart')) {
                 renderCodonChart(currentAnalysisData.codons_analysis);

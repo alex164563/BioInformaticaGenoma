@@ -18,5 +18,7 @@ export default defineConfig({
   },
   build: {
     manifest: true,
+    outDir: "../../static/mapas",
+    emptyOutDir: true,
   },
 });

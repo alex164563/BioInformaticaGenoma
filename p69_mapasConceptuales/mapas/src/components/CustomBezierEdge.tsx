@@ -1,6 +1,7 @@
 import React from "react";
 import { getBezierPath, EdgeLabelRenderer } from "@xyflow/react";
 import type { EdgeProps } from "@xyflow/react";
+import { useConceptStore } from "../store/useConceptStore";
 
 const CAT_COLORS: Record<string, string> = {
   fundamentos: "#10b981",
@@ -24,6 +25,7 @@ const CustomBezierEdge: React.FC<EdgeProps> = ({
   selected,
   style,
 }) => {
+  const theme = useConceptStore((s) => s.theme);
   // Safe data extraction with defaults
   const label = (data && typeof data === "object" && "label" in data && typeof data.label === "string")
     ? data.label : "";
@@ -57,8 +59,8 @@ const CustomBezierEdge: React.FC<EdgeProps> = ({
   }
 
   const strokeWidth = isHighlighted ? 2.8 : isCross ? 1.2 : 1.8;
-  const opacity = isDimmed ? 0.06 : isHighlighted ? 1 : isCross ? 0.35 : 0.55;
-  const strokeColor = isDimmed ? "#d1d5db" : baseColor;
+  const opacity = isDimmed ? (theme === 'dark' ? 0.1 : 0.06) : isHighlighted ? 1 : isCross ? (theme === 'dark' ? 0.4 : 0.35) : (theme === 'dark' ? 0.65 : 0.55);
+  const strokeColor = isDimmed ? (theme === 'dark' ? "#334155" : "#d1d5db") : baseColor;
   const markerId = `arr-${id.replace(/[^a-zA-Z0-9]/g, "")}`;
 
   return (
@@ -129,9 +131,11 @@ const CustomBezierEdge: React.FC<EdgeProps> = ({
             <div
               className={`edge-label-pill ${isHighlighted ? "edge-label-hl" : ""}`}
               style={{
-                borderColor: isHighlighted ? baseColor : "rgba(200,200,200,0.4)",
-                background: isHighlighted ? `${baseColor}15` : "rgba(255,255,255,0.93)",
-                color: isHighlighted ? baseColor : "#6b7280",
+                borderColor: isHighlighted ? baseColor : (theme === 'dark' ? "rgba(51, 65, 85, 0.8)" : "rgba(200,200,200,0.4)"),
+                background: isHighlighted 
+                  ? `${baseColor}20` 
+                  : (theme === 'dark' ? "rgba(15, 23, 42, 0.93)" : "rgba(255,255,255,0.93)"),
+                color: isHighlighted ? (theme === 'dark' ? "white" : baseColor) : (theme === 'dark' ? "#94a3b8" : "#6b7280"),
               }}
             >
               {label}
